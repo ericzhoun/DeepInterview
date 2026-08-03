@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # --- provider credentials (all optional) ---------------------------------
     gemini_api_key: str | None = None
     openai_api_key: str | None = None
+    # Optional OpenAI-compatible endpoint override, for local proxies such as
+    # Codex proxy. Leave unset to use the OpenAI SDK default.
+    openai_base_url: str | None = None
     soniox_api_key: str | None = None
     deepgram_api_key: str | None = None
     cartesia_api_key: str | None = None

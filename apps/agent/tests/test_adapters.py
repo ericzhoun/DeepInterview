@@ -1,7 +1,10 @@
 """Offline tests for the deterministic mock adapters."""
 
 import asyncio
+import sys
+import types
 
+from deepinterview_agent.core.adapters.llm import OpenAILLM
 from deepinterview_agent.core.adapters.mock import (
     MockEmbeddings,
     MockLLM,
@@ -28,6 +31,31 @@ def test_build_mock_question_plan_is_valid() -> None:
     assert 1 <= q.difficulty <= 5
     assert len(q.rubric) >= 1
     assert len(q.followups) >= 1
+
+
+def test_openai_llm_uses_custom_base_url(monkeypatch) -> None:
+    calls = {}
+
+    class FakeAsyncOpenAI:
+        def __init__(self, **kwargs):
+            calls.update(kwargs)
+
+    monkeypatch.setitem(
+        sys.modules,
+        "openai",
+        types.SimpleNamespace(AsyncOpenAI=FakeAsyncOpenAI),
+    )
+
+    OpenAILLM(
+        "proxy-key",
+        "proxy-model",
+        base_url="http://localhost:4000/v1",
+    )._client()
+
+    assert calls == {
+        "api_key": "proxy-key",
+        "base_url": "http://localhost:4000/v1",
+    }
 
 
 def test_mock_llm_complete_json_schema_valid() -> None:

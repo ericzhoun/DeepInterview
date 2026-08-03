@@ -82,6 +82,7 @@ The button deploys **`apps/web`** to Vercel. The Python **agent** is not serverl
 
 - **Keys** live in `.env` only (never committed). See [`.env.example`](.env.example) for the full list (LiveKit, Supabase, R2, STT/TTS/LLM, Tavily/Exa, observability).
 - **Provider choice** is per-component: set `STT_PROVIDER`, `TTS_PROVIDER`, `LLM_PROVIDER` and the matching key. With no keys set, the agent falls back to **mock adapters** so everything still runs offline.
+- **OpenAI-compatible proxies**: set `LLM_PROVIDER=openai`, `OPENAI_API_KEY` to the proxy token, and optionally `OPENAI_BASE_URL` to the proxy's `/v1` URL (for example, a local Codex proxy). The same setting is used by prep/post calls and the live voice worker.
 - **Languages** are pluggable packs. UI strings live in `apps/web/lib/i18n/messages/` (EN + VI shipped); each planned question's `text` is a `LocalizedText` map (`text.en` / `text.vi` / …) alongside a `language_mode`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full dev setup and the provider-adapter pattern.

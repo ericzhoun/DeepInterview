@@ -101,8 +101,13 @@ async function collectLlm(existing: Values, values: Values): Promise<void> {
     );
   } else if (provider === "openai") {
     values.OPENAI_API_KEY = await secret(
-      "OpenAI API key",
+      "OpenAI API key (or proxy token)",
       existing.OPENAI_API_KEY,
+    );
+    values.OPENAI_BASE_URL = await field(
+      "OpenAI-compatible API base URL (optional; e.g. Codex proxy)",
+      existing.OPENAI_BASE_URL,
+      "http://localhost:4000/v1",
     );
   }
 }

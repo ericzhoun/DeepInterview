@@ -134,19 +134,21 @@ class GeminiLLM:
 
 
 class OpenAILLM:
-    """OpenAI via the ``openai`` SDK (lazy import)."""
+    """OpenAI or an OpenAI-compatible endpoint via the SDK (lazy import)."""
 
     def __init__(
         self,
         api_key: str,
         model: str,
         timeout_sec: float = _DEFAULT_TIMEOUT_SEC,
+        base_url: str | None = None,
     ) -> None:
         # No default model — see GeminiLLM.__init__; Settings.openai_model is
         # the single source of truth.
         self._api_key = api_key
         self._model = model
         self._timeout = timeout_sec
+        self._base_url = base_url
 
     def _client(self) -> Any:
         try:
@@ -155,7 +157,10 @@ class OpenAILLM:
             raise RuntimeError(
                 "openai is not installed; install the 'openai' extra."
             ) from exc
-        return AsyncOpenAI(api_key=self._api_key)
+        client_kwargs = {"api_key": self._api_key}
+        if self._base_url:
+            client_kwargs["base_url"] = self._base_url
+        return AsyncOpenAI(**client_kwargs)
 
     async def complete_text(self, *, system: str, user: str) -> str:
         client = self._client()
@@ -205,7 +210,12 @@ def get_llm(settings: Settings) -> LLMAdapter:
         return MockLLM()
     if provider == "openai":
         if settings.openai_api_key:
-            return OpenAILLM(settings.openai_api_key, settings.openai_model, timeout)
+            return OpenAILLM(
+                settings.openai_api_key,
+                settings.openai_model,
+                timeout,
+                settings.openai_base_url,
+            )
         log.warning("llm_provider=openai but openai_api_key is missing; using MockLLM.")
         return MockLLM()
     log.warning("Unknown llm_provider=%r; using MockLLM.", provider)

@@ -224,7 +224,13 @@ def build_llm(settings):
     if provider == "openai" and settings.openai_api_key:
         from livekit.plugins import openai
 
-        return openai.LLM(model=settings.openai_model, api_key=settings.openai_api_key)
+        kwargs = {
+            "model": settings.openai_model,
+            "api_key": settings.openai_api_key,
+        }
+        if settings.openai_base_url:
+            kwargs["base_url"] = settings.openai_base_url
+        return openai.LLM(**kwargs)
     if provider == "gemini" and settings.gemini_api_key:
         from livekit.plugins import google
 
