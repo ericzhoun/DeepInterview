@@ -2,6 +2,8 @@
 
 import asyncio
 import sys
+from pydantic import BaseModel
+
 import types
 
 from deepinterview_agent.core.adapters.llm import OpenAILLM
@@ -57,6 +59,37 @@ def test_openai_llm_uses_custom_base_url(monkeypatch) -> None:
         "base_url": "http://localhost:4000/v1",
     }
 
+
+def test_openai_llm_complete_json_includes_json_instruction_in_user_message(monkeypatch) -> None:
+    calls = {}
+
+    class Payload(BaseModel):
+        status: str
+
+    class FakeCompletions:
+        async def create(self, **kwargs):
+            calls.update(kwargs)
+            return types.SimpleNamespace(
+                choices=[types.SimpleNamespace(message=types.SimpleNamespace(content='{"status":"ok"}'))]
+            )
+
+    class FakeAsyncOpenAI:
+        def __init__(self, **kwargs):
+            self.chat = types.SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setitem(
+        sys.modules,
+        "openai",
+        types.SimpleNamespace(AsyncOpenAI=FakeAsyncOpenAI),
+    )
+
+    result = _run(OpenAILLM("proxy-key", "proxy-model").complete_json(
+        system="Return a status.", user="Check the service.", schema=Payload
+    ))
+
+    assert result == Payload(status="ok")
+    assert "json" in calls["messages"][1]["content"].lower()
+    assert calls["response_format"] == {"type": "json_object"}
 
 def test_mock_llm_complete_json_schema_valid() -> None:
     plan = _run(MockLLM().complete_json(system="s", user="u", schema=QuestionPlan))

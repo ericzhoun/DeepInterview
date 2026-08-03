@@ -188,7 +188,7 @@ class OpenAILLM:
                 model=self._model,
                 messages=[
                     {"role": "system", "content": _schema_prompt(system, schema)},
-                    {"role": "user", "content": user},
+                    {"role": "user", "content": f"{user}\n\nReturn valid json only."},
                 ],
                 response_format={"type": "json_object"},
             ),
