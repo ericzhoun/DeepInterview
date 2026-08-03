@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 
+import deepinterview_agent.post as post_module
 from deepinterview_agent.core.deps import build_deps
 from deepinterview_agent.post import run_score
 from deepinterview_agent.prep import run_prep
@@ -110,8 +111,37 @@ def test_run_score_produces_valid_scorecard() -> None:
     _assert_valid_scorecard(sc, ctx)
     # Session was marked complete.
     assert deps.repo.get_status(session_id) == "complete"
+    view = asyncio.run(deps.repo.get_session_view(session_id))
+    assert view is not None
+    assert view.study_plan is not None
     # The scorecard round-trips through validation.
     assert ScoreCard.model_validate(sc.model_dump()) == sc
+
+
+def test_run_score_keeps_scorecard_when_coach_plan_generation_fails(monkeypatch) -> None:
+    deps = build_deps()
+    session_id, _ctx = _prepare_session(deps)
+    original_plan_generator = post_module.run_coach_plan
+
+    async def fail_plan(scorecard, deps):
+        raise RuntimeError("coach provider unavailable")
+
+    monkeypatch.setattr(post_module, "run_coach_plan", fail_plan)
+
+    sc = asyncio.run(run_score(ScoreRequest(session_id=session_id), deps))
+
+    view = asyncio.run(deps.repo.get_session_view(session_id))
+    assert view is not None
+    assert view.status == "complete"
+    assert view.scorecard == sc
+    assert view.study_plan is None
+
+    monkeypatch.setattr(post_module, "run_coach_plan", original_plan_generator)
+    asyncio.run(run_score(ScoreRequest(session_id=session_id), deps))
+
+    retried_view = asyncio.run(deps.repo.get_session_view(session_id))
+    assert retried_view is not None
+    assert retried_view.study_plan is not None
 
 
 def test_run_score_competencies_map_to_plan() -> None:

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { InterviewContextSchema, ScoreCardSchema } from "@deepinterview/shared";
+import {
+  InterviewContextSchema,
+  ScoreCardSchema,
+  StudyPlanSchema,
+} from "@deepinterview/shared";
 
 /**
  * Client/server-shared view of a prep session as exposed by the agent
@@ -27,6 +31,7 @@ export const SessionViewSchema = z.object({
   // Present once post-interview scoring has run; the report reads it from here
   // (via the agent API) so no Supabase/auth is needed on the read path.
   scorecard: ScoreCardSchema.nullish(),
+  study_plan: StudyPlanSchema.nullish(),
 });
 export type SessionView = z.infer<typeof SessionViewSchema>;
 
@@ -93,6 +98,7 @@ function fallbackView(
     prep_warnings: [],
     context: null,
     scorecard: null,
+    study_plan: null,
   };
 }
 

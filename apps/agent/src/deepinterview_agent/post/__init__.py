@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
+from ..coach import run_coach_plan
 from ..core.logging import get_logger
 from ..shared_models import LanguageReport, ScoreCard
 from .evaluator import evaluate
@@ -192,6 +193,15 @@ def _scoring_lock(session_id: str) -> asyncio.Lock:
     return lock
 
 
+async def _try_save_study_plan(session_id: str, scorecard: ScoreCard, deps: Deps) -> None:
+    """Persist a coach plan without making scorecard completion depend on it."""
+    try:
+        study_plan = await run_coach_plan(scorecard, deps)
+        await deps.repo.save_study_plan(session_id, study_plan)
+    except Exception:
+        log.exception("post: coach plan generation failed for %s", session_id)
+
+
 async def run_score(req: ScoreRequest, deps: Deps) -> ScoreCard:
     """Score an interview session and return (and persist) its ``ScoreCard``.
 
@@ -214,6 +224,8 @@ async def _run_score_locked(req: ScoreRequest, deps: Deps) -> ScoreCard:
     # instead of re-billing and overwriting it.
     view = await deps.repo.get_session_view(req.session_id)
     if view is not None and view.status == "complete" and view.scorecard is not None:
+        if view.study_plan is None:
+            await _try_save_study_plan(req.session_id, view.scorecard, deps)
         log.info("post: session %s already scored; returning persisted card", req.session_id)
         return view.scorecard
 
@@ -273,6 +285,10 @@ async def _run_score_locked(req: ScoreRequest, deps: Deps) -> ScoreCard:
         scorecard = _degraded_scorecard(ctx, comp_scores, lang_report)
 
     await deps.repo.save_scorecard(req.session_id, scorecard)
+    # The study plan belongs to this completed scorecard, but is best-effort so
+    # a coach/provider failure never discards the scorecard or changes its
+    # terminal status; the UI surfaces the missing plan honestly instead.
+    await _try_save_study_plan(req.session_id, scorecard, deps)
     await deps.repo.update_status(req.session_id, "complete")
 
     # Closed-loop (WP-10): propose a reusable playbook delta. Off by default,

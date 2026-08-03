@@ -15,7 +15,13 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import uuid4
 
 from ...api.views import SessionView
-from ...shared_models import AnswerRecord, InterviewContext, PrepRequest, ScoreCard
+from ...shared_models import (
+    AnswerRecord,
+    InterviewContext,
+    PrepRequest,
+    ScoreCard,
+    StudyPlan,
+)
 from ..logging import get_logger
 
 if TYPE_CHECKING:
@@ -44,6 +50,8 @@ class SessionRepository(Protocol):
 
     async def save_scorecard(self, session_id: str, sc: ScoreCard) -> None: ...
 
+    async def save_study_plan(self, session_id: str, plan: StudyPlan) -> None: ...
+
     async def save_transcript(self, session_id: str, turns: list[dict]) -> None: ...
 
     async def save_coach_transcript(self, session_id: str, turns: list[dict]) -> None: ...
@@ -68,6 +76,7 @@ class _SessionRow:
     language_mode: dict[str, Any] = field(default_factory=lambda: {"primary": "en", "mixed": False})
     context: dict[str, Any] | None = None
     scorecard: dict[str, Any] | None = None
+    study_plan: dict[str, Any] | None = None
     transcript: list[dict] | None = None
     # Spoken study-coach conversation — SEPARATE from the interview transcript
     # so a post-interview coach session can never overwrite the interview record.
@@ -122,6 +131,9 @@ class MemoryRepository:
     async def save_scorecard(self, session_id: str, sc: ScoreCard) -> None:
         self._require(session_id).scorecard = sc.model_dump()
 
+    async def save_study_plan(self, session_id: str, plan: StudyPlan) -> None:
+        self._require(session_id).study_plan = plan.model_dump()
+
     async def save_transcript(self, session_id: str, turns: list[dict]) -> None:
         self._require(session_id).transcript = list(turns)
 
@@ -149,6 +161,9 @@ class MemoryRepository:
         scorecard = (
             ScoreCard.model_validate(row.scorecard) if row.scorecard else None
         )
+        study_plan = (
+            StudyPlan.model_validate(row.study_plan) if row.study_plan else None
+        )
         return SessionView(
             session_id=row.id,
             status=row.status,
@@ -156,6 +171,7 @@ class MemoryRepository:
             prep_warnings=list(row.warnings),
             context=context,
             scorecard=scorecard,
+            study_plan=study_plan,
         )
 
     # --- test / inspection helpers (not part of the protocol) ----------------
@@ -243,6 +259,9 @@ class SupabaseRepository:
     async def save_scorecard(self, session_id: str, sc: ScoreCard) -> None:
         await self._update(session_id, {"scorecard": sc.model_dump()})
 
+    async def save_study_plan(self, session_id: str, plan: StudyPlan) -> None:
+        await self._update(session_id, {"study_plan": plan.model_dump()})
+
     async def save_transcript(self, session_id: str, turns: list[dict]) -> None:
         await self._update(session_id, {"transcript": list(turns)})
 
@@ -281,7 +300,7 @@ class SupabaseRepository:
         def _build() -> Any:
             return (
                 self._table()
-                .select("id,status,progress,prep_warnings,context,scorecard")
+                .select("id,status,progress,prep_warnings,context,scorecard,study_plan")
                 .eq("id", session_id)
                 .limit(1)
                 .execute()
@@ -296,6 +315,8 @@ class SupabaseRepository:
         context = InterviewContext.model_validate(ctx_data) if ctx_data else None
         sc_data = row.get("scorecard")
         scorecard = ScoreCard.model_validate(sc_data) if sc_data else None
+        plan_data = row.get("study_plan")
+        study_plan = StudyPlan.model_validate(plan_data) if plan_data else None
         return SessionView(
             session_id=row["id"],
             status=row.get("status", "prep"),
@@ -303,6 +324,7 @@ class SupabaseRepository:
             prep_warnings=list(row.get("prep_warnings") or []),
             context=context,
             scorecard=scorecard,
+            study_plan=study_plan,
         )
 
     async def _update(self, session_id: str, values: dict[str, Any]) -> None:

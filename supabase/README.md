@@ -35,6 +35,7 @@ columns: it generates a text `id` (`sess_<uuid>`), stores the full
 | `language_mode` | jsonb       | `{"primary":"en","mixed":false}`                  |
 | `context`       | jsonb       | serialized `InterviewContext`                     |
 | `scorecard`     | jsonb       | serialized `ScoreCard`                            |
+| `study_plan`    | jsonb       | serialized `StudyPlan` generated from the scorecard |
 | `transcript`    | jsonb       | list of turn objects                              |
 | `created_at`    | timestamptz | default `now()`                                   |
 | `updated_at`    | timestamptz | bumped on every update by the `sessions_touch` trigger |

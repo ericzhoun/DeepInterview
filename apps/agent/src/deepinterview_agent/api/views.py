@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..shared_models import InterviewContext, ScoreCard
+from ..shared_models import InterviewContext, ScoreCard, StudyPlan
 
 __all__ = ["PROGRESS_STEPS", "SessionStatus", "SessionView"]
 
@@ -52,3 +52,6 @@ class SessionView(BaseModel):
     # "complete"). Surfaced here so the web report can read it through the agent
     # API — no Supabase/RLS/auth on the read path (OSS runs without sign-in).
     scorecard: ScoreCard | None = None
+    # The coach curriculum generated from this session's scorecard. It is
+    # nullable because plan generation is best-effort after scoring.
+    study_plan: StudyPlan | None = None

@@ -1,9 +1,13 @@
 """Offline tests for the FastAPI app (health + prep flow)."""
 
+import asyncio
+
 from fastapi.testclient import TestClient
 
 from deepinterview_agent.app import create_app
+from deepinterview_agent.core.adapters.mock import build_mock
 from deepinterview_agent.core.persistence import repository as repo_mod
+from deepinterview_agent.shared_models import LanguageMode, PrepRequest, StudyPlan
 
 
 def _client() -> TestClient:
@@ -57,6 +61,28 @@ def test_prep_endpoint_creates_ready_session() -> None:
 def test_session_endpoint_404_for_unknown_id() -> None:
     resp = _client().get("/api/session/sess_does_not_exist")
     assert resp.status_code == 404
+
+
+def test_session_endpoint_returns_persisted_study_plan() -> None:
+    repo = repo_mod._MEMORY_REPO
+    session_id = asyncio.run(
+        repo.create_session(
+            PrepRequest(
+                cv_url="https://example.com/cv.pdf",
+                jd_text="Senior backend engineer.",
+                company="Acme Payments",
+                language_mode=LanguageMode(primary="en", mixed=False),
+            )
+        )
+    )
+    plan = build_mock(StudyPlan)
+    assert isinstance(plan, StudyPlan)
+    asyncio.run(repo.save_study_plan(session_id, plan))
+
+    resp = _client().get(f"/api/session/{session_id}")
+
+    assert resp.status_code == 200
+    assert resp.json()["study_plan"] == plan.model_dump(mode="json")
 
 
 def test_prep_endpoint_rejects_garbage_input() -> None:

@@ -29,6 +29,7 @@ from deepinterview_agent.shared_models import (
     LanguageMode,
     PrepRequest,
     ScoreCard,
+    StudyPlan,
 )
 
 # apps/agent/tests/ -> repo root -> the migrations that define public.sessions.
@@ -120,6 +121,19 @@ def test_append_answer_and_save_scorecard() -> None:
     _run(repo.save_scorecard(session_id, scorecard))
 
     _run(repo.save_transcript(session_id, [{"role": "agent", "text": "hi"}]))
+
+
+def test_saved_study_plan_appears_in_memory_session_view() -> None:
+    repo = MemoryRepository()
+    session_id = _run(repo.create_session(_prep_request()))
+    plan = build_mock(StudyPlan)
+    assert isinstance(plan, StudyPlan)
+
+    _run(repo.save_study_plan(session_id, plan))
+
+    view = _run(repo.get_session_view(session_id))
+    assert view is not None
+    assert view.study_plan == plan
 
 
 # --- SupabaseRepository via an injected fake recording client -----------------
@@ -261,6 +275,17 @@ def test_supabase_save_scorecard_payload_is_json_encodable() -> None:
     assert fake.rows[sid]["scorecard"] == sc.model_dump()
 
 
+def test_supabase_save_study_plan_payload_is_json_encodable() -> None:
+    repo, fake = _supabase_repo()
+    sid = _run(repo.create_session(_prep_request()))
+    plan = build_mock(StudyPlan)
+    assert isinstance(plan, StudyPlan)
+
+    _run(repo.save_study_plan(sid, plan))
+
+    assert fake.rows[sid]["study_plan"] == plan.model_dump()
+
+
 def test_supabase_append_answer_read_modify_writes_the_context_blob() -> None:
     """Supabase ``append_answer`` mutates the canonical context blob (the
     Memory/Supabase asymmetry test_score.py's docstring warns about): the
@@ -321,7 +346,7 @@ def test_supabase_get_session_view_selects_migration_columns_and_maps_row() -> N
 
     # Pin the select column list against what the migrations actually create.
     select_cols = [cols for op, cols, row_id in fake.log if op == "select" and row_id == sid][-1]
-    assert select_cols == "id,status,progress,prep_warnings,context,scorecard"
+    assert select_cols == "id,status,progress,prep_warnings,context,scorecard,study_plan"
     migration_files = sorted(_MIGRATIONS_DIR.glob("*.sql"))
     assert migration_files, f"no migrations found under {_MIGRATIONS_DIR}"
     migrations_sql = "".join(p.read_text() for p in migration_files)
