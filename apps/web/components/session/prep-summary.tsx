@@ -8,6 +8,7 @@ import {
   ExternalLink,
   RotateCw,
   ArrowRight,
+  Download,
 } from "lucide-react";
 import type {
   CandidateProfile,
@@ -24,6 +25,7 @@ import {
   type ClientSessionView,
 } from "@/lib/session";
 import { cn } from "@/lib/cn";
+import { downloadInterviewQuestions } from "@/lib/interview-questions";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -118,6 +120,7 @@ export function PrepSummary({
       {status === "ready" && view?.context && (
         <ReadyView
           context={view.context}
+          sessionId={sessionId}
           warnings={warnings}
           onStart={goInterview}
           onBackToSetup={goSetup}
@@ -628,11 +631,13 @@ function PlanCard({ p }: { p: QuestionPlan }) {
 
 function ReadyView({
   context,
+  sessionId,
   warnings,
   onStart,
   onBackToSetup,
 }: {
   context: InterviewContext;
+  sessionId: string;
   warnings: string[];
   onStart: () => void;
   onBackToSetup: () => void;
@@ -668,6 +673,14 @@ function ReadyView({
         <Button size="lg" onClick={onStart}>
           Start interview
           <ArrowRight className="h-4 w-4" aria-hidden />
+        </Button>
+        <Button
+          variant="out"
+          size="lg"
+          onClick={() => downloadInterviewQuestions(context, sessionId)}
+        >
+          Download questions
+          <Download className="h-4 w-4" aria-hidden />
         </Button>
         <Button variant="out" size="lg" onClick={onBackToSetup}>
           Back to setup

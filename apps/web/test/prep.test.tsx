@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import PrepPage from "@/app/prep/page";
 import { StudyPlan } from "@/components/prep/study-plan";
+import { formatInterviewQuestionsMarkdown } from "@/lib/interview-questions";
+import { SAMPLE_INTERVIEW_CONTEXT } from "@deepinterview/shared";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -16,6 +18,21 @@ const persistedModule = {
   est_min: 30,
   rationale: "The persisted plan for this exact interview.",
 };
+
+describe("Interview question export", () => {
+  it("formats the prepared session questions as Markdown in plan order", () => {
+    const markdown = formatInterviewQuestionsMarkdown(SAMPLE_INTERVIEW_CONTEXT);
+
+    expect(markdown).toContain(
+      "# Interview questions for Staff Backend Engineer at Acme Payments",
+    );
+    expect(markdown).toContain(
+      "## 1. Tell me about a time you drove a technical decision across multiple teams.",
+    );
+    expect(markdown).toContain("- Section: behavioral");
+    expect(markdown.indexOf("## 1.")).toBeLessThan(markdown.indexOf("## 2."));
+  });
+});
 
 describe("Prep Coach persisted plans", () => {
   it("renders the persisted module and preserves session and module in Start links", () => {
