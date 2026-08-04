@@ -31,6 +31,9 @@ export default async function SetupPage() {
           <Eyebrow>DeepInterview</Eyebrow>
         </Link>
         <div className="flex items-center gap-3">
+          <Link href="/import" className="text-[13px] text-muted hover:text-ink">
+            Import transcript
+          </Link>
           <LanguageToggle />
           {user && (
             <form action="/auth/signout" method="post">

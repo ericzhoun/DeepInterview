@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import uuid4
 
-from ...api.views import SessionView
+from ...api.views import SessionSummary, SessionView
 from ...shared_models import (
     AnswerRecord,
     InterviewContext,
@@ -61,6 +61,8 @@ class SessionRepository(Protocol):
     async def add_warnings(self, session_id: str, warnings: list[str]) -> None: ...
 
     async def get_session_view(self, session_id: str) -> SessionView | None: ...
+
+    async def list_session_summaries(self) -> list[SessionSummary]: ...
 
 
 @dataclass
@@ -150,6 +152,21 @@ class MemoryRepository:
         for w in warnings:
             if w not in row.warnings:
                 row.warnings.append(w)
+
+    async def list_session_summaries(self) -> list[SessionSummary]:
+        summaries: list[SessionSummary] = []
+        for row in reversed(list(self._rows.values())):
+            context = row.context or {}
+            job = context.get("job") or {}
+            summaries.append(
+                SessionSummary(
+                    session_id=row.id,
+                    status=row.status,
+                    company=str(job.get("company_name") or row.company or ""),
+                    role=str(job.get("title") or row.jd_text or "Imported interview"),
+                )
+            )
+        return summaries
 
     async def get_session_view(self, session_id: str) -> SessionView | None:
         row = self._rows.get(session_id)
@@ -295,6 +312,31 @@ class SupabaseRepository:
                 changed = True
         if changed:
             await self._update(session_id, {"prep_warnings": existing})
+
+    async def list_session_summaries(self) -> list[SessionSummary]:
+        def _build() -> Any:
+            return (
+                self._table()
+                .select("id,status,company,jd_text,context")
+                .order("created_at", desc=True)
+                .limit(100)
+                .execute()
+            )
+
+        resp = await self._exec(_build)
+        summaries: list[SessionSummary] = []
+        for row in getattr(resp, "data", None) or []:
+            context = row.get("context") or {}
+            job = context.get("job") or {}
+            summaries.append(
+                SessionSummary(
+                    session_id=row["id"],
+                    status=row.get("status", "prep"),
+                    company=str(job.get("company_name") or row.get("company") or ""),
+                    role=str(job.get("title") or row.get("jd_text") or "Imported interview"),
+                )
+            )
+        return summaries
 
     async def get_session_view(self, session_id: str) -> SessionView | None:
         def _build() -> Any:

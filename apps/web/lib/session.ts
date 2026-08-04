@@ -13,6 +13,14 @@ import {
  * `progress` lists the COMPLETED step keys (order is non-deterministic and is a
  * subset of `PREP_STEPS`). `context` is only present once `status === "ready"`.
  */
+export const SessionSummarySchema = z.object({
+  session_id: z.string(),
+  status: z.enum(["prep", "ready", "rejected", "error", "complete", "no_answers"]),
+  company: z.string(),
+  role: z.string(),
+});
+export type SessionSummary = z.infer<typeof SessionSummarySchema>;
+
 export const SessionViewSchema = z.object({
   session_id: z.string(),
   // "no_answers": interview produced no answers; scoring was skipped and no

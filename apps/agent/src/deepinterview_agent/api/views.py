@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..shared_models import InterviewContext, ScoreCard, StudyPlan
 
-__all__ = ["PROGRESS_STEPS", "SessionStatus", "SessionView"]
+__all__ = ["PROGRESS_STEPS", "SessionStatus", "SessionSummary", "SessionView"]
 
 # "complete" is the terminal state set by the post-interview scoring step
 # (see post/__init__.py); it must be a valid status or GET /api/session/{id}
@@ -36,6 +36,17 @@ PROGRESS_STEPS: tuple[str, ...] = (
     "gap_matching",
     "question_planner",
 )
+
+
+class SessionSummary(BaseModel):
+    """Compact session identity used by resume/import pickers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    status: SessionStatus
+    company: str
+    role: str
 
 
 class SessionView(BaseModel):

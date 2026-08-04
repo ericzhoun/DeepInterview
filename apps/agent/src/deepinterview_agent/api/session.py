@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..core.deps import build_deps
 from ..shared_models import InterviewContext
 from .auth import require_internal_secret
-from .views import SessionView
+from .views import SessionSummary, SessionView
 
 router = APIRouter()
 
@@ -44,6 +44,11 @@ _ALLOWED_LIVE_STATUSES = {"no_answers", "error"}
 # Once a session reaches one of these it is done; a late/replayed live-result
 # write must not be able to overwrite a scored interview's history.
 _TERMINAL_STATUSES = {"complete", "no_answers", "error", "rejected"}
+
+
+@router.get("/api/sessions", response_model=list[SessionSummary])
+async def list_sessions() -> list[SessionSummary]:
+    return await build_deps().repo.list_session_summaries()
 
 
 @router.get("/api/session/{session_id}", response_model=SessionView)
